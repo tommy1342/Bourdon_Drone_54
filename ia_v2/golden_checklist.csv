@@ -1,0 +1,12 @@
+n,classe,nom,distance_m,duree_s,consigne,inmp441,ics43434
+1,pas_drone,piece_calme,,60,"Ne bouge plus, ne parle pas : juste le bruit de la pièce.",2026-12-09,
+2,pas_drone,voix,0.5,60,"Parle normalement à 50 cm du micro (lis un texte, compte...).",2026-12-09,
+3,pas_drone,musique,1,60,Mets de la musique sur un haut-parleur à 1 m.,2026-12-09,
+4,pas_drone,aspirateur,2,30,Aspirateur ou sèche-cheveux allumé à environ 2 m (faux ami : moteur).,,
+5,pas_drone,souffle_micro,0.3,30,Souffle doucement vers le micro par moments (imite le vent).,,
+6,pas_drone,objets_claps,1,30,"Claque des mains, pose des objets, tape sur la table.",,
+7,pas_drone,dehors,,60,"Fenêtre ouverte ou balcon : bruit de rue, oiseaux, voitures.",,
+8,drone,hp_drone_1m,1,30,"Son de drone joué au haut-parleur (téléphone) à 1 m, volume moyen.",,
+9,drone,hp_drone_3m,3,30,"Même son, même volume, haut-parleur à 3 m.",,
+10,drone,hp_drone_5m,5,30,"Même son, même volume, haut-parleur à 5 m.",,
+11,drone,hp_drone_10m,10,30,"Même son, même volume, haut-parleur à 10 m (couloir, autre pièce, dehors).",,
