@@ -1,0 +1,14 @@
+*.wav
+*.mp3
+*.flac
+*.ogg
+ia_v2/sorties/
+*.pyc
+.venv/
+build/
+managed_components/
+sdkconfig.old
+.pio/
+.vscode/
+Thumbs.db
+desktop.ini
