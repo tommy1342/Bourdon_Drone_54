@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOURDONS 54 · Démo</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="intro" hidden><div class="accueil-logo"><span></span></div><h1>BOURDONS 54</h1><p>Détection acoustique de drones</p></div>
+
+<div id="bandeau" hidden>
+  <span class="clignote"></span><span id="bandeau-texte"></span>
+  <button id="bandeau-acq" class="btn-alerte">Acquitter</button>
+</div>
+
+<aside id="gauche">
+  <header class="marque">
+    <div class="logo"></div>
+    <div><div class="titre">BOURDONS 54</div><div class="sous">Démo · simulation</div></div>
+    <a class="retour" href="index.html" style="margin-left:auto">Accueil</a>
+  </header>
+
+  <section class="bloc">
+    <button id="btn-video" class="btn btn-alerte grand" style="width:100%">Lancer la démo vidéo</button>
+    <div class="petit" style="margin-top:6px">Scénario automatique d'environ 90 s. Touche C : mode cinéma.</div>
+  </section>
+
+  <section class="bloc">
+    <div class="titre-section"><span class="bloc-titre" style="margin:0">Balises</span><span class="petit" id="nb-balises">0</span></div>
+    <div class="grille-btn">
+      <button id="btn-poser" class="btn">Poser une balise</button>
+      <button id="btn-effacer" class="btn">Tout effacer</button>
+    </div>
+    <div id="liste-balises" style="margin-top:8px"></div>
+  </section>
+
+  <section class="bloc">
+    <div class="titre-section"><span class="bloc-titre" style="margin:0">Portée de détection</span><span class="valeur" id="val-portee">100 m</span></div>
+    <div class="curseur">
+      <input type="range" id="portee" min="20" max="300" step="5" value="100">
+      <span class="marque" style="left:28.6%">POC actuel ~100 m</span>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <div class="bloc-titre">Type de drone</div>
+    <div class="grille-btn" id="types">
+      <button class="btn actif" data-type="fpv">FPV</button>
+      <button class="btn" data-type="dji">Quadri DJI</button>
+      <button class="btn" data-type="aile">Voilure fixe</button>
+    </div>
+    <div class="bloc-titre" style="margin-top:12px">Scénarios</div>
+    <div class="grille-btn" id="scenarios">
+      <button class="btn rouge" data-sc="isole">Drone isolé</button>
+      <button class="btn rouge" data-sc="essaim">Essaim de 3</button>
+      <button class="btn rouge" data-sc="rapide">Passage rapide</button>
+      <button class="btn rouge" data-sc="stationnaire">Stationnaire</button>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <div class="bloc-titre">Affichage</div>
+    <div class="grille-btn" id="vitesses">
+      <button class="btn actif" data-v="1">x1</button>
+      <button class="btn" data-v="2">x2</button>
+      <button class="btn" data-v="4">x4</button>
+      <button class="btn" id="btn-pause-sim">Pause</button>
+    </div>
+    <div class="grille-btn" style="margin-top:6px">
+      <button class="btn actif" id="btn-verite">Drone réel visible</button>
+      <button class="btn" id="btn-cinema">Mode cinéma</button>
+    </div>
+  </section>
+
+  <footer class="bas-gauche">
+    <button id="btn-son" class="btn">Activer le son</button>
+  </footer>
+</aside>
+
+<main>
+  <div id="carte-zone">
+    <div id="carte"></div>
+    <div class="outils" id="outils">
+      <button data-outil="symbole">Symbole</button><button data-outil="ligne">Ligne</button>
+      <button data-outil="zone">Zone</button><button data-outil="texte">Note</button><button data-outil="mesure">Mesure</button>
+    </div>
+    <div class="aide-outil" id="aide-outil" hidden></div>
+    <div class="couches">
+      <button id="c-calque" class="bascule">Calque</button>
+      <button id="c-centre">Recentrer</button>
+    </div>
+    <div class="hud" id="hud"></div>
+    <div id="sous-titre"></div>
+    <button id="sortir-cinema" class="btn">Quitter le mode cinéma</button>
+  </div>
+
+  <section id="terminal">
+    <div class="term-barre">
+      <div class="filtres" id="filtres">
+        <button data-niv="TOUT" class="actif">Tout</button><button data-niv="INFO">Info</button>
+        <button data-niv="WARN">Warn</button><button data-niv="ALERTE">Alerte</button>
+        <span id="filtre-balise" hidden></span>
+      </div>
+      <div class="rangee"><button id="btn-pause" class="btn">Pause</button></div>
+    </div>
+    <div id="term-lignes"></div>
+  </section>
+</main>
+
+<div id="voile" hidden><div class="fenetre" id="fenetre"></div></div>
+<div id="toast" hidden></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/milsymbol.js"></script>
+<script src="commun.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

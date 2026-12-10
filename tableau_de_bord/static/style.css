@@ -138,8 +138,8 @@ main { display: grid; grid-template-rows: 1fr 200px; min-width: 0; min-height: 0
 @keyframes onde { 0% { transform: translate(-50%,-50%) scale(.05); opacity: .9; } 100% { transform: translate(-50%,-50%) scale(1); opacity: 0; } }
 
 .point-balise { display: flex; align-items: center; gap: 6px; }
-.point-balise .pt { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #0a0c0e; flex: none; }
-.point-balise .lb { font-weight: 600; font-size: 12px; text-shadow: 0 0 3px #000, 0 0 6px #000; white-space: nowrap; }
+.point-balise .pt { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #0a0c0e; flex: none; }
+.point-balise .lb { font-weight: 700; font-size: 13px; text-shadow: 0 0 3px #000, 0 0 6px #000; white-space: nowrap; }
 .point-balise.detection .pt { background: var(--rouge); } .point-balise.orange .pt { background: var(--orange); }
 .point-balise.hors .pt { background: #59616a; } .point-balise.incident .pt { background: #c084fc; }
 .point-balise.sel .pt { box-shadow: 0 0 0 3px var(--bleu); }
@@ -163,3 +163,93 @@ main { display: grid; grid-template-rows: 1fr 200px; min-width: 0; min-height: 0
 a.btn { color: var(--texte); }
 body.alarme .outils, body.alarme .couches { top: 54px; }
 body.alarme .aide-outil { top: 98px; }
+
+/* ======================= Accueil ======================= */
+body.accueil { display: block; }
+#fond-carte { position: fixed; inset: 0; filter: brightness(.42) saturate(.6); }
+.accueil-voile { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(10,12,14,.35), rgba(10,12,14,.92) 75%); }
+.accueil-centre { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; animation: entree 1.2s ease-out both; }
+.accueil-logo { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--rouge); position: relative; }
+.accueil-logo::before, .accueil-logo::after, .accueil-logo span { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--rouge); animation: radar 2.4s linear infinite; }
+.accueil-logo::after { animation-delay: .8s; } .accueil-logo span { animation-delay: 1.6s; }
+@keyframes radar { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes entree { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.accueil h1 { margin: 10px 0 0; font-size: 44px; letter-spacing: .22em; font-weight: 700; }
+.accueil-sous { margin: 0 0 26px; color: var(--doux); font-size: 15px; letter-spacing: .04em; }
+.accueil-choix { display: flex; gap: 18px; }
+.carte-choix { width: 300px; padding: 22px; border-radius: 12px; border: 1px solid var(--trait); background: rgba(16,19,22,.82);
+  color: var(--texte); text-decoration: none; display: flex; flex-direction: column; gap: 8px; transition: transform .2s, border-color .2s; }
+.carte-choix:hover { transform: translateY(-3px); border-color: var(--rouge); }
+.carte-choix.oper:hover { border-color: var(--bleu); }
+.carte-choix b { font-size: 20px; } .carte-choix span:last-child { color: var(--doux); }
+.choix-tag { align-self: flex-start; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--rouge); }
+.carte-choix.oper .choix-tag { color: var(--bleu); }
+.accueil-pied { margin-top: 30px; color: #5f6870; font-size: 12px; }
+
+/* ======================= Communs ajoutés ======================= */
+.retour { color: var(--doux); text-decoration: none; font-size: 12px; }
+.retour:hover { color: var(--texte); }
+.point-balise.prevue .pt { background: transparent; border: 2px dashed #fff; }
+.point-balise.apparait .pt { animation: pop .6s ease-out; }
+@keyframes pop { 0% { transform: scale(3); opacity: 0; } 60% { transform: scale(.8); opacity: 1; } 100% { transform: scale(1); } }
+.titre-section { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.grille-btn { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.grille-btn .btn { text-align: center; }
+.btn.actif { border-color: var(--bleu); color: #fff; background: rgba(90,169,255,.14); }
+.btn.rouge { border-color: rgba(255,90,60,.5); color: #ffb3a3; }
+.btn.grand { padding: 9px 10px; font-weight: 600; }
+.curseur { position: relative; margin: 6px 0 18px; }
+.curseur input[type=range] { width: 100%; padding: 0; border: 0; background: transparent; accent-color: var(--orange); }
+.curseur .marque { position: absolute; top: 22px; transform: translateX(-50%); font-size: 10.5px; color: var(--ok); white-space: nowrap; }
+.curseur .marque::before { content: ""; position: absolute; left: 50%; top: -9px; width: 1px; height: 7px; background: var(--ok); }
+.valeur { font-family: var(--mono); color: var(--texte); }
+
+/* ======================= Démo ======================= */
+.drone-icone svg { display: block; filter: drop-shadow(0 0 4px rgba(255,90,60,.8)); }
+.drone-lib { background: transparent; border: 0; box-shadow: none; color: #ffb3a3; font: 11px var(--mono); text-shadow: 0 0 3px #000; }
+.drone-lib::before { display: none; }
+.estim { animation: pulse 1s infinite; }
+.estim-lib { background: rgba(255,90,60,.92); color: #1a0500; border: 0; font-weight: 700; font-size: 11.5px; box-shadow: none; }
+.estim-lib::before { display: none; }
+#sous-titre { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 600; pointer-events: none;
+  background: rgba(10,12,14,.86); border-left: 3px solid var(--rouge); padding: 10px 18px; font-size: 18px; letter-spacing: .02em;
+  opacity: 0; transition: opacity .5s; white-space: nowrap; }
+#sous-titre.vu { opacity: 1; }
+#sous-titre small { display: block; color: var(--doux); font-size: 13px; margin-top: 2px; }
+#intro { position: fixed; inset: 0; z-index: 4000; background: #050607; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; transition: opacity 1.4s; }
+#intro h1 { margin: 0; font-size: 52px; letter-spacing: .25em; }
+#intro p { margin: 0; color: var(--doux); font-size: 17px; }
+#intro.fin { opacity: 0; pointer-events: none; }
+.hud { position: absolute; right: 56px; bottom: 30px; z-index: 500; background: rgba(10,12,14,.82); border: 1px solid var(--trait);
+  border-radius: 8px; padding: 8px 12px; font: 12px/1.6 var(--mono); color: var(--doux); }
+.hud b { color: var(--texte); font-weight: 600; }
+body.cinema { display: block; }
+body.cinema #gauche { display: none; }
+body.cinema main { height: 100vh; grid-template-rows: 1fr 0; }
+body.cinema #terminal, body.cinema .outils, body.cinema .couches, body.cinema .aide-outil { display: none; }
+body.cinema #bandeau { left: 0; }
+#sortir-cinema { position: absolute; top: 12px; right: 12px; z-index: 700; display: none; opacity: .25; }
+#sortir-cinema:hover { opacity: 1; }
+body.cinema #sortir-cinema { display: block; }
+
+/* ======================= Opérationnel ======================= */
+.statut { font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--trait); color: var(--doux); }
+.statut.prevue { color: var(--orange); border-color: rgba(245,165,36,.4); }
+.statut.deployee { color: var(--ok); border-color: rgba(61,220,151,.4); }
+.coords { font-family: var(--mono); font-size: 13px; background: var(--fond); border: 1px solid var(--trait); border-radius: 6px; padding: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ecart { color: var(--orange); font-family: var(--mono); }
+#choix-zone { position: absolute; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; background: rgba(5,6,7,.9); }
+#choix-zone .fenetre { width: 460px; }
+.zone-ligne { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 6px; cursor: pointer; }
+.zone-ligne:hover { border-color: var(--bleu); }
+.attente-nfc { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 10px 0; }
+.attente-nfc .accueil-logo { width: 52px; height: 52px; border-color: var(--bleu); }
+.attente-nfc .accueil-logo::before, .attente-nfc .accueil-logo::after, .attente-nfc .accueil-logo span { border-color: var(--bleu); }
+.ligne-prevue { stroke-dasharray: 3 5; }
+@media print {
+  body > *:not(#impression) { display: none !important; }
+  #impression { display: block !important; color: #000; background: #fff; font: 12pt system-ui; }
+}
+#impression { display: none; }
+.point-balise.deployee .pt { background: var(--ok); }
+#impression table, #impression th, #impression td { border: 1px solid #000; }

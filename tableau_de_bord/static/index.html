@@ -3,106 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOURDONS 54 · PC central</title>
+<title>BOURDONS 54</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="accueil">
+  <div id="fond-carte"></div>
+  <div class="accueil-voile"></div>
 
-<!-- Bandeau d'alarme : visible tant qu'une alerte n'est pas acquittée -->
-<div id="bandeau" hidden>
-  <span class="clignote"></span>
-  <span id="bandeau-texte"></span>
-  <button id="bandeau-acq" class="btn-alerte">Acquitter</button>
-</div>
+  <main class="accueil-centre">
+    <div class="accueil-logo"><span></span></div>
+    <h1>BOURDONS 54</h1>
+    <p class="accueil-sous">Détection acoustique de drones · réseau de balises</p>
 
-<!-- ============================ GAUCHE : état ============================ -->
-<aside id="gauche">
-  <header class="marque">
-    <div class="logo"></div>
-    <div><div class="titre">BOURDONS 54</div><div class="sous">PC central · défi Détecter</div></div>
-  </header>
-
-  <section class="bloc">
-    <div class="ligne-etat"><span id="pass-pastille" class="pastille"></span><span id="pass-texte">Passerelle…</span></div>
-    <div class="chiffres">
-      <div><div class="gros" id="nb-ligne">0/0</div><div class="petit">balises en ligne</div></div>
-      <div><div class="gros" id="nb-alertes">0</div><div class="petit">alertes ouvertes</div></div>
+    <div class="accueil-choix">
+      <a class="carte-choix" href="demo.html">
+        <span class="choix-tag">Démo</span>
+        <b>Simulation</b>
+        <span>Poser des balises, lancer des drones, voir la détection et la triangulation. Démo vidéo automatique.</span>
+      </a>
+      <a class="carte-choix oper" href="operationnel.html">
+        <span class="choix-tag">Opérationnel</span>
+        <b>Mission</b>
+        <span>Choisir la zone, scanner les balises, planifier leur déploiement et donner les coordonnées au pilote.</span>
+      </a>
     </div>
-  </section>
-
-  <section class="bloc">
-    <div class="bloc-titre">Balises</div>
-    <div id="liste-balises"></div>
-  </section>
-
-  <section class="bloc" id="detail" hidden></section>
-
-  <section class="bloc" id="bloc-alertes" hidden>
-    <div class="bloc-titre">Alertes à acquitter</div>
-    <div id="liste-alertes"></div>
-  </section>
-
-  <footer class="bas-gauche">
-    <label class="petit">Opérateur</label>
-    <input id="operateur" placeholder="Nom / indicatif" maxlength="24">
-    <div class="rangee">
-      <button id="btn-son" class="btn">Activer le son</button>
-      <button id="btn-sim-nfc" class="btn" hidden>Simuler un scan NFC</button>
-    </div>
-  </footer>
-</aside>
-
-<!-- ============================ DROITE : carte + terminal ============================ -->
-<main>
-  <div id="carte-zone">
-    <div id="carte"></div>
-
-    <!-- outils de marquage des soldats -->
-    <div class="outils" id="outils">
-      <button data-outil="symbole" title="Poser un symbole (APP-6)">Symbole</button>
-      <button data-outil="ligne" title="Tracer une ligne : convoi, front, axe">Ligne</button>
-      <button data-outil="zone" title="Tracer une zone">Zone</button>
-      <button data-outil="texte" title="Note texte sur un point">Note</button>
-      <button data-outil="mesure" title="Mesurer distance et azimut">Mesure</button>
-    </div>
-    <div class="aide-outil" id="aide-outil" hidden></div>
-
-    <!-- couches -->
-    <div class="couches">
-      <button id="c-calque" class="bascule">Calque</button>
-      <button id="c-notes" class="bascule actif">Marques</button>
-      <button id="c-centre" title="Recentrer sur le site">Recentrer</button>
-    </div>
-  </div>
-
-  <section id="terminal">
-    <div class="term-barre">
-      <div class="filtres" id="filtres">
-        <button data-niv="TOUT" class="actif">Tout</button>
-        <button data-niv="INFO">Info</button>
-        <button data-niv="WARN">Warn</button>
-        <button data-niv="ALERTE">Alerte</button>
-        <button data-niv="ERREUR">Erreur</button>
-        <span id="filtre-balise" hidden></span>
-      </div>
-      <div class="rangee">
-        <button id="btn-pause" class="btn">Pause</button>
-        <a class="btn" href="/api/historique.csv" download>Export CSV</a>
-      </div>
-    </div>
-    <div id="term-lignes"></div>
-  </section>
-</main>
-
-<!-- ============================ Fenêtres ============================ -->
-<div id="voile" hidden>
-  <div class="fenetre" id="fenetre"></div>
-</div>
-<div id="toast" hidden></div>
+    <p class="accueil-pied">Hackathon 54 · Défi « Détecter » · ESME</p>
+  </main>
 
 <script src="vendor/leaflet.js"></script>
-<script src="vendor/milsymbol.js"></script>
-<script src="app.js"></script>
+<script>
+  // Fond : la photo du site qui dérive lentement
+  const c = L.map("fond-carte", { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
+    doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
+    .setView([48.81262246272025, 7.838759873343537], 15);
+  const couche = L.tileLayer("tuiles/ortho/{z}/{x}/{y}.jpg", { maxZoom: 19 }).addTo(c);
+  // tuile absente du dossier -> on la prend en ligne (IGN) si internet est là
+  couche.on("tileerror", (e) => { const t = e.coords; if (!e.tile.dataset.web) { e.tile.dataset.web = 1; e.tile.src = "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX=" + t.z + "&TILEROW=" + t.y + "&TILECOL=" + t.x; } });
+  let t = 0;
+  setInterval(() => { t += 1; c.panBy([0.35, -0.15], { animate: false }); if (t > 1400) { t = 0; c.setView([48.81262246272025, 7.838759873343537], 15); } }, 40);
+</script>
 </body>
 </html>

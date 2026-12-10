@@ -1,16 +1,11 @@
-# Tableau de bord du PC central (C2) — BOURDONS 54
+# Site du PC central (C2) — BOURDONS 54
 
-Page web qui affiche en direct les balises acoustiques posées sur le terrain : carte satellite,
-ondes d'écoute, cercles de détection, alertes, terminal et marques tactiques des soldats.
+Un écran d'accueil, deux modes :
 
-```
-Balises (XIAO ESP32-S3 + Wio-SX1262)  ──LoRa 868 MHz, AES-GCM──►  Passerelle (XIAO ESP32-S3 + Wio-SX1262 + NFC PN532)
-                                                                        │ USB, une ligne JSON par trame
-                                                                        ▼
-                                                       serveur.py (Python, ce dossier)  ──WebSocket──►  page web
-                                                                        │
-                                                                        └─► data/ : historique.csv, notes.json, balises.json
-```
+| Mode | À quoi il sert | Radio |
+|---|---|---|
+| **Démo** | Vidéo de présentation : poser des balises au clic, lancer des drones (scénarios, types), portée réglable, détection, triangulation, mode cinéma, **démo vidéo automatique (~90 s)** | aucune, tout tourne dans le navigateur |
+| **Opérationnel** | Préparer une mission : zone, base de balises, scan NFC, placement sur la carte, **coordonnées pour le pilote du drone**, GPS réel et écart, marques des soldats, fiche mission | **muette** : rien n'est envoyé, les trames LoRa sont ignorées |
 
 ## Installation (une fois)
 
@@ -20,46 +15,45 @@ cd C:\h54\Bourdon_Drone_54
 pip install -r tableau_de_bord\requirements.txt
 ```
 
-La carte du site (photo IGN + calque routes/bâtiments, 2 km autour du site) est déjà dans
-`static/tuiles/`. Pour un autre site : `python telecharger_carte.py --lat .. --lon ..`
-(sans tuiles, la page va les chercher sur internet).
-
 ## Lancer
 
 ```powershell
 cd tableau_de_bord
-python serveur.py --simulation     # sans matériel : 3 fausses balises + un drone qui passe
-python serveur.py --port COM14     # avec la passerelle branchée (mets son vrai port COM)
+python serveur.py                  # sans passerelle
+python serveur.py --port COM14     # avec la passerelle branchée (pour le lecteur NFC)
 ```
 
-Puis ouvrir **http://localhost:8054**. Clique « Activer le son » une fois (le navigateur l'exige).
-Pour l'ouvrir depuis un autre PC du réseau : `--hote 0.0.0.0`, puis `http://<IP du PC>:8054`.
+Puis ouvrir **http://localhost:8054**.
+
+- Démo : bouton « Lancer la démo vidéo », puis enregistrer l'écran (Win + Alt + R avec la Xbox Game Bar).
+  Touche **C** = mode cinéma (carte plein écran). `demo.html#video` lance la démo directement.
+- Opérationnel : choisir la zone → « Scanner une balise » → cliquer sur la carte → « Copier » les coordonnées.
+
+## Carte
+Photo aérienne IGN + calque routes/bâtiments (bouton « Calque »), déjà téléchargés pour Haguenau
+(4 km × 4 km autour de 48.81262, 7.83876) dans `static/tuiles/` → marche sans internet.
+Nouvelle zone : depuis la page (case « Télécharger la carte ») ou `python telecharger_carte.py --lat .. --lon ..`.
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `serveur.py` | Lit la passerelle (USB), sert la page, envoie les mises à jour en direct (WebSocket), API |
-| `etat.py` | Mémoire du C2 : balises, alertes, journal, notes, NFC ; sauvegarde dans `data/` |
-| `lora.py` | Déchiffre les trames (AES-256-GCM) et rejette les trames rejouées |
-| `simulateur.py` | Fausse passerelle pour développer / répéter la démo sans matériel |
-| `telecharger_carte.py` | Télécharge la carte IGN pour travailler hors ligne |
-| `static/` | La page : `index.html`, `style.css`, `app.js` (+ Leaflet et milsymbol dans `vendor/`) |
-| `firmware_passerelle_nfc/` | Firmware de la passerelle = V1 de l'équipe + lecteur NFC PN532 |
+| `serveur.py` | Sert les pages, API du mode opérationnel, lit le lecteur NFC de la passerelle |
+| `mission.py` | Mode opérationnel : zone, base de balises, placements, GPS, notes, journal, nouvelle mission |
+| `telecharger_carte.py` | Télécharge la carte IGN d'une zone (hors ligne) |
+| `config/zones.json` | Zones préparées |
+| `config/balises_connues.json` | Base de balises préremplie (id, nom, tag NFC) |
+| `static/index.html` | Accueil |
+| `static/demo.html` + `demo.js` | Mode démo (simulation dans le navigateur) |
+| `static/operationnel.html` + `operationnel.js` | Mode opérationnel |
+| `static/commun.js` | Carte, balises et ondes, symboles APP-6, outils de marquage, terminal |
+| `firmware_passerelle_nfc/` | Firmware passerelle = V1 de l'équipe + lecteur NFC PN532 |
+| `plus_tard/` | Déchiffrement LoRa et état en écoute (prêts, pas encore branchés) |
+| `data/` | Mission en cours, journal, archives (exclu de Git) |
 
-## Messages attendus de la passerelle (USB, 115200 bauds, une ligne JSON)
-
-- Trame LoRa : `{"type":"lora_frame","payload":{"sender":"B1","seq":42,"kind":"HEARTBEAT","rssi_dbm":-88,"snr_db":7.5,"nonce_b64":"…","ct_b64":"…"}}`
-- Tag NFC : `{"type":"nfc_tag","payload":{"uid":"04A1B2C3D4"}}`
-- Journal : `{"type":"bridge_log","payload":{"level":"INFO","msg":"…"}}`
-
-Contenu chiffré utilisé par le C2 :
-- `HEARTBEAT` : `battery_v`, `fix` (OK/FALLBACK), `lat`, `lon`, `sats`
-- `DETECT_AMBER` / `DETECT_RED` : `confidence`, et **`dbfs`** (niveau sonore) pour la taille du cercle.
-  Sans `dbfs`, le cercle est affiché en pointillés « distance inconnue ».
-- `TAMPER`, `IMPACT`, `GPS_JAM` : incidents.
-
-Alarme sonore + acquittement : `DETECT_RED`, `TAMPER`, `IMPACT`.
+## Passerelle → PC (USB, 115200 bauds, une ligne JSON)
+- Tag NFC : `{"type":"nfc_tag","payload":{"uid":"04A1B2C3D4"}}` ← seul message utilisé pour l'instant
+- Trame LoRa : `{"type":"lora_frame",...}` ← ignorée (mode muet)
 
 ## Licences
-Carte : © IGN (Licence Ouverte Etalab 2.0). Leaflet (BSD-2), milsymbol (MIT).
+Carte © IGN (Licence Ouverte Etalab 2.0). Leaflet (BSD-2), milsymbol (MIT).
