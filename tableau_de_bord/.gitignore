@@ -1,0 +1,5 @@
+# données de terrain (notes, historique) : ne pas publier sur GitHub (dépôt public)
+data/
+data_simulation/
+# carte téléchargée (lourde, se regénère avec telecharger_carte.py)
+static/tuiles/

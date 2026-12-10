@@ -1,0 +1,114 @@
+"""
+telecharger_carte.py — Télécharge la carte du site pour qu'elle marche SANS internet.
+
+Source : IGN (Géoplateforme), données libres (Licence Ouverte Etalab 2.0, « © IGN »).
+  - ortho   : photo satellite/aérienne (JPEG)
+  - routes  : calque schématique des routes et chemins (PNG transparent)
+  - bati    : calque schématique des bâtiments (PNG transparent)
+
+Les tuiles vont dans static/tuiles/<couche>/<z>/<x>/<y>.<ext>. La page web les
+utilise en priorité, et va sur internet seulement pour celles qui manquent.
+
+Exemples :
+  python telecharger_carte.py                          # site du hackathon (Haguenau)
+  python telecharger_carte.py --lat 48.85 --lon 2.35   # autre site
+  python telecharger_carte.py --rayon 3000             # zone plus large (plus long)
+"""
+
+import argparse
+import math
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+URL = ("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0"
+       "&LAYER={layer}&STYLE=normal&TILEMATRIXSET=PM&FORMAT={fmt}"
+       "&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}")
+
+COUCHES = {
+    "ortho":  ("ORTHOIMAGERY.ORTHOPHOTOS", "image/jpeg", "jpg"),
+    "routes": ("TRANSPORTNETWORKS.ROADS", "image/png", "png"),
+    "bati":   ("BUILDINGS.BUILDINGS", "image/png", "png"),
+}
+
+# PNG transparent 1x1 (pour les tuiles de calque vides)
+VIDE_PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+                         "0000000d49444154785e6360606060000000050001196903cf0000000049454e44ae426082")
+
+# zoom -> rayon couvert (en mètres) : large quand on voit de loin, serré au zoom max
+ZOOMS = {14: 1.0, 15: 1.0, 16: 1.0, 17: 1.0, 18: 0.6, 19: 0.3}
+
+
+def tuile(lat, lon, z):
+    n = 2 ** z
+    x = (lon + 180) / 360 * n
+    y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
+    return int(x), int(y)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--lat", type=float, default=48.81262246272025)
+    p.add_argument("--lon", type=float, default=7.838759873343537)
+    p.add_argument("--rayon", type=float, default=2000, help="rayon en mètres (défaut 2000)")
+    a = p.parse_args()
+
+    dossier = Path(__file__).parent / "static" / "tuiles"
+    dlat = a.rayon / 111_320
+    dlon = a.rayon / (111_320 * math.cos(math.radians(a.lat)))
+
+    liste = []
+    for z, f in ZOOMS.items():
+        x0, y0 = tuile(a.lat + dlat * f, a.lon - dlon * f, z)
+        x1, y1 = tuile(a.lat - dlat * f, a.lon + dlon * f, z)
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                for nom in COUCHES:
+                    liste.append((nom, z, x, y))
+
+    print(f"{len(liste)} tuiles à vérifier autour de {a.lat:.5f}, {a.lon:.5f} (rayon {a.rayon:.0f} m)")
+    compte = {"faits": 0, "deja": 0, "erreurs": 0}
+    t0 = time.time()
+
+    def une_tuile(item):
+        nom, z, x, y = item
+        layer, fmt, ext = COUCHES[nom]
+        f = dossier / nom / str(z) / str(x) / f"{y}.{ext}"
+        if f.exists():
+            return "deja"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            req = urllib.request.Request(URL.format(layer=layer, fmt=fmt, z=z, x=x, y=y),
+                                         headers={"User-Agent": "BOURDONS54-C2/1.0"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                f.write_bytes(r.read())
+            return "faits"
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and ext == "png":
+                f.write_bytes(VIDE_PNG)   # pas de route/bâtiment ici : tuile transparente
+                return "faits"
+            return f"erreur {nom} {z}/{x}/{y} : {e}"
+        except Exception as e:
+            return f"erreur {nom} {z}/{x}/{y} : {e}"
+
+    # 8 téléchargements en parallèle (sinon ~1 tuile/s -> 1 h 30)
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for i, res in enumerate(pool.map(une_tuile, liste), 1):
+            if res in compte:
+                compte[res] += 1
+            else:
+                compte["erreurs"] += 1
+                if compte["erreurs"] <= 5:
+                    print("  " + res)
+            if i % 250 == 0:
+                print(f"  {i}/{len(liste)}  ({time.time() - t0:.0f} s)")
+    faits, deja, erreurs = compte["faits"], compte["deja"], compte["erreurs"]
+
+    taille = sum(p.stat().st_size for p in dossier.rglob("*") if p.is_file()) / 1e6
+    print(f"Terminé : {faits} téléchargées, {deja} déjà là, {erreurs} erreurs. Dossier : {taille:.1f} Mo")
+
+
+if __name__ == "__main__":
+    main()
