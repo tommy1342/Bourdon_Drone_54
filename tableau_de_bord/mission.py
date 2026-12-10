@@ -13,6 +13,7 @@ Il gère seulement :
 Tout est sauvegardé dans data/ (exclu de Git).
 """
 
+import copy
 import csv
 import json
 import math
@@ -40,6 +41,7 @@ class Mission:
         self.journal: list[dict] = []
         self.passerelle = {"etat": "absente", "detail": "pas de passerelle (lecteur NFC) branchée"}
         self.telechargement = None
+        self.pile = []          # « Retour » : états précédents (placements, notes, base)
         self._charger()
 
     # --------------------------------------------------------------- fichiers
@@ -56,7 +58,8 @@ class Mission:
         self.zones = self._lire(CONFIG / "zones.json", [])
         connues = self._lire(CONFIG / "balises_connues.json", [])
         ajoutees = self._lire(self.dossier / "base_ajouts.json", [])
-        self.base = {b["id"]: b for b in connues}
+        supprimees = set(self._lire(self.dossier / "base_supprimees.json", []))
+        self.base = {b["id"]: b for b in connues if b["id"] not in supprimees}
         for b in ajoutees:
             self.base[b["id"]] = {**self.base.get(b["id"], {}), **b}
         m = self._lire(self.dossier / "mission.json", {})
@@ -75,7 +78,7 @@ class Mission:
         self.envoyer({"t": "etat", "d": self.instantane()})
 
     def instantane(self):
-        return {"zone": self.zone, "zones": self.zones, "base": list(self.base.values()),
+        return {"retour": self.pile[-1]["nom"] if self.pile else None, "zone": self.zone, "zones": self.zones, "base": list(self.base.values()),
                 "placements": self.placements, "notes": self.notes, "journal": self.journal[-400:],
                 "passerelle": self.passerelle, "telechargement": self.telechargement}
 
@@ -150,17 +153,52 @@ class Mission:
                 if (x.get("uid_nfc") or "").upper() == uid.upper() and x["id"] != bid:
                     x["uid_nfc"] = None
             b["uid_nfc"] = uid.upper()
+        self._memoriser(f"ajout de {bid} à la base")
         self.base[bid] = b
-        ajoutees = self._lire(self.dossier / "base_ajouts.json", [])
-        ajoutees = [x for x in ajoutees if x["id"] != bid] + [b]
-        self._ecrire(self.dossier / "base_ajouts.json", ajoutees)
+        self._sauver_base()
         self.log("INFO", f"Balise {bid} « {b['nom']} » ajoutée à la base" + (f" (tag {uid.upper()})" if uid else ""), bid)
         self._pousser()
+
+    def _sauver_base(self):
+        """Base = config/balises_connues.json + ajouts/modifs (data/base_ajouts.json) - suppressions."""
+        connues = {b["id"]: b for b in self._lire(CONFIG / "balises_connues.json", [])}
+        ajouts = [b for bid, b in self.base.items() if connues.get(bid) != b]
+        supprimees = [bid for bid in connues if bid not in self.base]
+        self._ecrire(self.dossier / "base_ajouts.json", ajouts)
+        self._ecrire(self.dossier / "base_supprimees.json", supprimees)
+
+    def supprimer_balise(self, bid):
+        """Erreur de manip (mauvais tag, balise en double...) : retire la balise de la base et de la carte."""
+        if bid not in self.base:
+            raise ValueError("balise inconnue")
+        self._memoriser(f"suppression de {bid}")
+        del self.base[bid]
+        self.placements.pop(bid, None)
+        self._sauver_base()
+        self.log("INFO", "Balise supprimée de la base", bid)
+        self._pousser()
+
+    # ---------------------------------------------------------------- retour
+    def _memoriser(self, nom):
+        self.pile.append({"nom": nom, "placements": copy.deepcopy(self.placements),
+                          "notes": copy.deepcopy(self.notes), "base": copy.deepcopy(self.base)})
+        del self.pile[:-30]
+
+    def annuler(self):
+        if not self.pile:
+            raise ValueError("rien à annuler")
+        e = self.pile.pop()
+        self.placements, self.notes, self.base = e["placements"], e["notes"], e["base"]
+        self._sauver_base()
+        self.log("INFO", f"Retour : « {e['nom']} » annulé")
+        self._pousser()
+        return e["nom"]
 
     # ------------------------------------------------------------- placement
     def placer(self, bid, lat, lon):
         if bid not in self.base:
             raise ValueError("balise inconnue")
+        self._memoriser(f"placement de {bid}")
         p = self.placements.get(bid, {})
         p.update(lat_prevue=float(lat), lon_prevue=float(lon), ts_prevue=time.time())
         p.setdefault("retenue", "prevue")
@@ -170,6 +208,7 @@ class Mission:
 
     def gps(self, bid, lat, lon):
         """Position GPS envoyée par la balise une fois posée (saisie à la main tant que la radio est muette)."""
+        self._memoriser(f"GPS de {bid}")
         p = self.placements.setdefault(bid, {"retenue": "gps"})
         p.update(gps_lat=float(lat), gps_lon=float(lon), ts_gps=time.time())
         txt = f"GPS de la balise : {float(lat):.6f}, {float(lon):.6f}"
@@ -182,11 +221,14 @@ class Mission:
         p = self.placements.get(bid)
         if not p or source not in ("prevue", "gps"):
             raise ValueError("rien à retenir")
+        self._memoriser(f"position retenue de {bid}")
         p["retenue"] = source
         self.log("INFO", "Position retenue : " + ("GPS de la balise (réelle)" if source == "gps" else "position prévue"), bid)
         self._pousser()
 
     def retirer(self, bid):
+        if bid in self.placements:
+            self._memoriser(f"retrait de {bid}")
         if self.placements.pop(bid, None) is not None:
             self.log("INFO", "Balise retirée de la carte (retour en stock)", bid)
             self._pousser()
@@ -195,11 +237,13 @@ class Mission:
     def ajouter_note(self, note):
         n = {k: note.get(k) for k in ("type", "coords", "sidc", "style", "libelle", "texte", "auteur")}
         n.update(id=uuid.uuid4().hex[:8], ts=time.time())
+        self._memoriser(f"marque {n['libelle'] or n['type']}")
         self.notes.append(n)
         self.log("INFO", f"Marque ajoutée : {n['libelle'] or n['type']} (par {n['auteur'] or '?'})")
         self._pousser()
 
     def supprimer_note(self, nid):
+        self._memoriser("suppression d'une marque")
         self.notes = [n for n in self.notes if n["id"] != nid]
         self._sauver()
         self._pousser()
@@ -213,7 +257,7 @@ class Mission:
             for f in ("mission.json", "journal.json", "journal_export.csv"):
                 if (self.dossier / f).exists():
                     shutil.copy2(self.dossier / f, arch / f)
-        self.zone, self.placements, self.notes, self.journal = None, {}, [], []
+        self.zone, self.placements, self.notes, self.journal, self.pile = None, {}, [], [], []
         self.debut = time.time()
         self.log("INFO", "Nouvelle mission : carte vide, base de balises conservée")
         self._pousser()

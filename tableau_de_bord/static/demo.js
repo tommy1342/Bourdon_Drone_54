@@ -28,12 +28,39 @@ $("c-calque").onclick = () => $("c-calque").classList.toggle("actif", M.basculer
 $("c-centre").onclick = () => recentrer();
 
 const dessin = new DessinBalises(carte, { onClic: (id) => { dessin.selectionner(dessin.sel === id ? null : id); term.filtrerBalise(dessin.sel); } });
-const notesVue = new DessinNotes(carte, { onSupprimer: (id) => { D.notes = D.notes.filter((n) => n.id !== id); notesVue.rendre(D.notes); } });
+// ------------------------------------------------- « Retour » (annuler)
+const historique = [];   // pile d'actions annulables : { nom, annuler() }
+function memoriser(nom, annuler) { historique.push({ nom, annuler }); if (historique.length > 50) historique.shift(); }
+function retour() {
+  if (outils.retirerPoint()) return;              // pendant un tracé : enlève le dernier point
+  if (D.poser) { modePoser(false); return; }
+  const a = historique.pop();
+  if (!a) { toast("Rien à annuler"); return; }
+  a.annuler(); term.log("INFO", `Retour : « ${a.nom} » annulé`); toast(`Annulé : ${a.nom}`);
+}
+document.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && $("voile").hidden) { ev.preventDefault(); retour(); }
+  if (ev.key === "Delete" && dessin.sel && $("voile").hidden && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) supprimerBalise(dessin.sel);
+});
+
+function ajouterNote(n, memo = true) {
+  D.notes.push(n); notesVue.rendre(D.notes);
+  if (memo) memoriser(`marque ${n.libelle || n.type}`, () => { D.notes = D.notes.filter((x) => x !== n); notesVue.rendre(D.notes); });
+}
+const notesVue = new DessinNotes(carte, {
+  passerClic: () => outils.actif() || D.poser,
+  onSupprimer: (id) => {
+    const n = D.notes.find((x) => x.id === id);
+    D.notes = D.notes.filter((x) => x.id !== id); notesVue.rendre(D.notes);
+    if (n) memoriser(`suppression de ${n.libelle || n.type}`, () => { D.notes.push(n); notesVue.rendre(D.notes); });
+  },
+});
 const outils = new OutilsMarquage(carte, {
   barre: $("outils"), aide: $("aide-outil"), auteur: () => "Démo",
-  onNote: (n) => { D.notes.push({ ...n, id: Math.random().toString(36).slice(2, 9), ts: maintenant() }); notesVue.rendre(D.notes); term.log("INFO", `Marque ajoutée : ${n.libelle || n.type}`); },
+  onNote: (n) => { ajouterNote({ ...n, id: Math.random().toString(36).slice(2, 9), ts: maintenant() }); term.log("INFO", `Marque ajoutée : ${n.libelle || n.type}`); },
   horsOutil: () => modePoser(false),
 });
+$("btn-retour").onclick = retour;
 const coucheDrones = L.layerGroup().addTo(carte);
 const coucheEstim = L.layerGroup().addTo(carte);
 const term = new Terminal({ boite: $("term-lignes"), filtres: $("filtres"), pause: $("btn-pause"), filtreTag: $("filtre-balise"),
@@ -59,11 +86,20 @@ function poserBalise(lat, lon) {
   D.balises.push(b);
   term.log("INFO", `Balise posée · ${fmtCoord(lat, lon)} · écoute active`, b.id);
   majBalise(b); majListe();
+  memoriser(`pose de ${b.id}`, () => supprimerBalise(b.id, false));
   return b;
 }
-$("btn-effacer").onclick = () => reinitialiser();
+function supprimerBalise(id, memo = true) {
+  const b = D.balises.find((x) => x.id === id); if (!b) return;
+  D.balises = D.balises.filter((x) => x !== b);
+  dessin.effacer(id); if (dessin.sel === id) { dessin.selectionner(null); term.filtrerBalise(null); }
+  term.log("INFO", "Balise supprimée", id);
+  majListe();
+  if (memo) memoriser(`suppression de ${id}`, () => { b.detections = {}; D.balises.push(b); majBalise(b); majListe(); term.log("INFO", "Balise remise", id); });
+}
+$("btn-effacer").onclick = () => { if (!D.balises.length && !D.notes.length || confirm("Tout effacer (balises, drones, marques) ?")) reinitialiser(); };
 function reinitialiser() {
-  D.balises = []; D.drones = []; D.notes = [];
+  D.balises = []; D.drones = []; D.notes = []; historique.length = 0;
   dessin.toutEffacer(); coucheDrones.clearLayers(); coucheEstim.clearLayers(); notesVue.rendre([]);
   majListe(); majBandeau(); term.log("INFO", "Simulation remise à zéro");
 }
@@ -84,10 +120,12 @@ function majListe() {
     const past = { ecoute: "ok", orange: "ora", detection: "det" }[b.etat];
     const n = Object.keys(b.detections).length;
     return `<div class="balise-ligne" data-id="${b.id}"><span class="pastille ${past}"></span><span class="nom">${b.nom}</span>
-      <span class="info">${n ? n + " drone" + (n > 1 ? "s" : "") : b.batt + " V"}</span></div>`;
+      <span class="info">${n ? n + " drone" + (n > 1 ? "s" : "") : b.batt + " V"}</span>
+      <button class="btn-x" data-suppr="${b.id}" title="Supprimer cette balise">✕</button></div>`;
   }).join("") : '<div class="petit">Clique « Poser une balise » puis sur la carte.</div>';
-  document.querySelectorAll("#liste-balises .balise-ligne").forEach((el) => el.onclick = () => {
-    const b = D.balises.find((x) => x.id === el.dataset.id); carte.flyTo([b.lat, b.lon], 17); dessin.clignoter(b.id);
+  document.querySelectorAll("#liste-balises .balise-ligne").forEach((el) => el.onclick = (ev) => {
+    if (ev.target.closest("[data-suppr]")) { supprimerBalise(el.dataset.id); return; }
+    const b = D.balises.find((x) => x.id === el.dataset.id); dessin.selectionner(b.id); carte.flyTo([b.lat, b.lon], 17); dessin.clignoter(b.id);
   });
 }
 
@@ -252,7 +290,7 @@ function avancer(dt) {
     } else d.estim = null;
   }
   dessinerDrones(); majListe(); majBandeau(); majHud();
-  if (D.cinema || D.enDemo) suivreCamera();
+  if ((D.cinema || D.enDemo) && D.drones.length) suivreCamera();
 }
 
 function nettoyerDrone(d) {
@@ -300,9 +338,10 @@ function suivreCamera() {
   const pts = [];
   D.drones.forEach((d) => { if (d.vuPar.size || D.enDemo) pts.push(d.pos); if (d.estim) pts.push(d.estim.pos); });
   D.balises.forEach((b) => pts.push([b.lat, b.lon]));
+  if (D.enDemo) SCHEMA.convoi.forEach((p) => pts.push(p));
   if (!pts.length) return;
   const b = L.latLngBounds(pts);
-  carte.flyToBounds(b.pad(0.2), { maxZoom: 17.5, duration: 0.9, easeLinearity: 0.5 });
+  carte.flyToBounds(b.pad(D.enDemo ? 0.12 : 0.2), { maxZoom: D.enDemo ? 16.8 : 17.5, duration: 0.9, easeLinearity: 0.5 });
 }
 function recentrer() {
   if (D.balises.length) carte.flyToBounds(L.latLngBounds(D.balises.map((b) => [b.lat, b.lon])).pad(0.6), { maxZoom: 17 });
@@ -330,58 +369,99 @@ async function attendreSortie(drones, maxS = 60) {
   drones.forEach((d) => { d.fini = true; });
 }
 
+/* Le schéma tactique de la vidéo (dessiné par l'équipe en mode opérationnel, le 10 déc.) */
+const SCHEMA = {
+  zones: [
+    { style: "allie", libelle: "Zone alliée", coords: [[48.816435, 7.824872], [48.815292, 7.828599], [48.807665, 7.835032], [48.809177, 7.843354], [48.805211, 7.847795], [48.805279, 7.828752], [48.805917, 7.813334], [48.807228, 7.808381], [48.818081, 7.807922]] },
+    { style: "neutre", libelle: "No man's land", coords: [[48.817774, 7.814982], [48.82365, 7.829578], [48.823876, 7.845978], [48.816869, 7.841599], [48.808054, 7.852246], [48.805567, 7.848382], [48.809862, 7.843832], [48.808167, 7.835331], [48.81557, 7.829578], [48.817152, 7.825285]] },
+    { style: "ennemi", libelle: "Zone ennemie", coords: [[48.8179, 7.814407], [48.824652, 7.82904], [48.824492, 7.840332], [48.824412, 7.847375], [48.817101, 7.842639], [48.816022, 7.843429], [48.813145, 7.846464], [48.80831, 7.853204], [48.810668, 7.868079], [48.819498, 7.873421], [48.824452, 7.859943], [48.829767, 7.852597], [48.827889, 7.812161]] },
+  ],
+  convoi: [[48.808688, 7.840232], [48.811033, 7.837592], [48.813053, 7.838386], [48.814466, 7.837334]],
+  basePC: [48.807126, 7.833289],
+  baseEnnemie: [48.8160, 7.8545],          // à droite (à l'est) du convoi, dans la zone ennemie
+  balises: [[48.813107, 7.842377], [48.811477, 7.8435], [48.814384, 7.840845]],   // B1, B2, B3
+};
+const PORTEE_VIDEO = 150;   // m : les balises du schéma sont à ~200 m les unes des autres
+
+/* chemin départ -> passage (décalé de `ecart` m sur le côté) -> arrivée */
+function cheminVia(depart, via, fin, ecart = 0) {
+  const [dx, dy] = enMetres(fin[0], fin[1], depart), L_ = Math.hypot(dx, dy) || 1, nx = -dy / L_, ny = dx / L_;
+  const dec = (p) => enLatLon(nx * ecart, ny * ecart, p);
+  return [dec(depart), dec(via), dec(fin)];
+}
+
+/* Vidéo : l'approche est jouée en accéléré (x4, affiché dans le cadre), puis retour au temps réel dès qu'une balise entend un drone */
+async function accelererJusquaDetection(drones, maxS = 40) {
+  D.vitesse = 4; majHud();
+  const t0 = performance.now();
+  while ((performance.now() - t0) / 1000 < maxS && !drones.some((d) => d.vuPar.size)) await attendre(0.2);
+  D.vitesse = 1; majHud();
+}
+
 async function demoVideo() {
   if (D.enDemo) return;
   D.enDemo = true; $("btn-video").disabled = true; $("btn-video").textContent = "Démo en cours…";
   reinitialiser(); modePoser(false);
-  D.portee = 100; $("portee").value = 100; $("val-portee").textContent = "100 m"; D.vitesse = 1;
-  // 1. titre puis vue satellite qui descend sur le site
+  D.portee = PORTEE_VIDEO; $("portee").value = PORTEE_VIDEO; $("val-portee").textContent = PORTEE_VIDEO + " m"; D.vitesse = 1;
+  const toutLeSchema = L.latLngBounds(SCHEMA.zones.flatMap((z) => z.coords));
+
+  // 1. titre puis la vue satellite descend sur le site
   $("intro").hidden = false; $("intro").classList.remove("fin");
-  carte.setView([SITE.lat, SITE.lon], 13);
+  carte.setView([SITE.lat, SITE.lon], 12.5);
   await attendre(3.2);
   $("intro").classList.add("fin");
-  carte.flyTo([SITE.lat, SITE.lon], 17.2, { duration: 5 });
-  await attendre(5.5); $("intro").hidden = true;
+  carte.flyToBounds(toutLeSchema, { duration: 4.5, padding: [20, 20] });
+  await attendre(5); $("intro").hidden = true;
 
-  // 2. déploiement
-  sousTitre("Déploiement des balises acoustiques", "Larguées par drone, chaque balise écoute le ciel en permanence (micro + IA embarquée)");
-  // balises à ~130 m les unes des autres : avec 100 m de portée, leurs zones d'écoute se recouvrent
-  const pos = [[-70, 35], [70, 45], [5, -75]];
-  for (const [e, n] of pos) { poserBalise(...decaler(SITE.lat, SITE.lon, e, n)); await attendre(1.3); }
+  // 2. le commandement pose la situation tactique
+  sousTitre("La situation tactique", "Zone alliée, no man's land, zone ennemie — dessinées par le commandement");
+  for (const z of SCHEMA.zones) {
+    ajouterNote({ id: "z-" + z.style, type: "zone", style: z.style, coords: z.coords, libelle: z.libelle, auteur: "PC", ts: maintenant() }, false);
+    await attendre(1.3);
+  }
+  ajouterNote({ id: "pc", type: "point", sidc: "SFGPI----------", coords: [SCHEMA.basePC], libelle: "Base PC", auteur: "PC", ts: maintenant() }, false);
+  await attendre(1);
+  ajouterNote({ id: "convoi", type: "ligne", style: "convoi", coords: SCHEMA.convoi, libelle: "Convoi Alpha", auteur: "PC", ts: maintenant() }, false);
+  await attendre(1);
+  ajouterNote({ id: "be", type: "point", sidc: "SHGPI----------", coords: [SCHEMA.baseEnnemie], libelle: "Base ennemie", auteur: "Renseignement", ts: maintenant() }, false);
   await attendre(2.5);
+
+  // 3. déploiement des balises entre le convoi et la zone ennemie
+  const zoneBalises = L.latLngBounds([...SCHEMA.balises, ...SCHEMA.convoi, SCHEMA.baseEnnemie]);
+  carte.flyToBounds(zoneBalises.pad(0.1), { duration: 2.5 });
+  sousTitre("Déploiement des balises acoustiques", "Larguées par drone devant le convoi, elles écoutent le ciel en permanence");
+  await attendre(2.6);
+  for (const p of SCHEMA.balises) { poserBalise(p[0], p[1]); await attendre(1.2); }
+  await attendre(2);
   await sousTitre("Écoute permanente", "Rien dans le ciel : les ondes blanches montrent que les balises écoutent", 4);
 
-  // 3. marques tactiques
-  sousTitre("Le commandement annote la carte", "Convoi à protéger, zone sensible — symboles OTAN");
-  const convoi = [decaler(SITE.lat, SITE.lon, -330, -190), decaler(SITE.lat, SITE.lon, -90, -120), decaler(SITE.lat, SITE.lon, 230, -110)];
-  D.notes.push({ id: "n1", type: "ligne", style: "convoi", coords: convoi, libelle: "Convoi Alpha", auteur: "PC", ts: maintenant() });
-  D.notes.push({ id: "n2", type: "zone", style: "proteger", coords: [decaler(SITE.lat, SITE.lon, 150, -60), decaler(SITE.lat, SITE.lon, 250, -60), decaler(SITE.lat, SITE.lon, 250, 30), decaler(SITE.lat, SITE.lon, 150, 30)], libelle: "Dépôt", auteur: "PC", ts: maintenant() });
-  notesVue.rendre(D.notes);
-  await attendre(4.5);
-
-  // 4. un FPV approche
-  sousTitre("Un drone FPV approche", "Le système ne le voit pas encore : seules les balises peuvent l'entendre");
-  let localise = new Promise((r) => { D.surLocalise = () => r(); });
-  const fpv = lancerDrone("fpv", traversee(-2.4, 5, 330), { vitesse: 9 });
-  await Promise.race([localise, attendre(35)]);
-  sousTitre("Triangulation : les cercles se croisent", "Chaque balise estime la distance au son — leur intersection localise le drone");
+  // 4. un FPV décolle de la base ennemie vers le convoi
+  sousTitre("Un drone FPV décolle de la base ennemie", "Cible : le convoi Alpha. Le système ne le voit pas encore");
+  // les balises du schéma sont presque alignées (B3–B1–B2) : le drone passe entre deux balises -> fusion à 2
+  const [b1, b2, b3] = SCHEMA.balises, milieu = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const entre13 = milieu(b1, b3), entre12 = milieu(b1, b2);
+  const localise = new Promise((r) => { D.surLocalise = () => r(); });
+  const fpv = lancerDrone("fpv", [SCHEMA.baseEnnemie, entre13, [48.8125, 7.8378]], { vitesse: 25 });
+  await accelererJusquaDetection([fpv]);
+  await Promise.race([localise, attendre(25)]);
+  sousTitre("Fusion : deux balises entendent le même drone", "Chaque balise estime la distance au son — l'intersection des cercles donne la zone du drone");
   await attendreSortie([fpv]);
   cacherSousTitre(); await attendre(1);
 
-  // 5. essaim
+  // 5. essaim venant du nord-est
   sousTitre("Essaim de 3 drones", "Chaque drone est suivi séparément, l'alerte part en quelques secondes");
-  const a = 0.6;
   const essaim = [];
-  for (const e of [-40, 0, 40]) { essaim.push(lancerDrone("dji", traversee(a, e, 330), { vitesse: 9 })); await attendre(0.8); }
-  await attendre(16);
+  for (const e of [-30, 0, 30]) essaim.push(lancerDrone("fpv", cheminVia([48.8150, 7.8520], entre12, [48.8095, 7.8385], e), { vitesse: 14 }));
+  await accelererJusquaDetection(essaim);
+  await attendre(12);
   sousTitre("Alerte, historique, export", "Tout est horodaté dans le terminal pour le débriefing");
   await attendreSortie(essaim);
 
-  // 6. fin
+  // 6. fin : retour sur toute la carte
   D.surLocalise = null;
+  carte.flyToBounds(toutLeSchema, { duration: 3, padding: [20, 20] });
   await sousTitre("BOURDONS 54 — détecter · localiser · alerter", "Réseau de balises acoustiques à IA embarquée · Hackathon 54", 6);
   D.enDemo = false; $("btn-video").disabled = false; $("btn-video").textContent = "Lancer la démo vidéo";
-  recentrer();
 }
 $("btn-video").onclick = demoVideo;
 

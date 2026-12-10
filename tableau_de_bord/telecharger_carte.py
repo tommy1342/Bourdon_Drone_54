@@ -48,13 +48,15 @@ def tuile(lat, lon, z):
     return int(x), int(y)
 
 
-def telecharger(lat, lon, rayon, progres=None):
+def telecharger(lat, lon, rayon, progres=None, zmax=19):
     """Télécharge les tuiles d'une zone. progres(fait, total) est appelé régulièrement (facultatif)."""
     dossier = Path(__file__).parent / "static" / "tuiles"
     dlat = rayon / 111_320
     dlon = rayon / (111_320 * math.cos(math.radians(lat)))
     liste = []
     for z, f in ZOOMS.items():
+        if z > zmax:
+            continue
         x0, y0 = tuile(lat + dlat * f, lon - dlon * f, z)
         x1, y1 = tuile(lat - dlat * f, lon + dlon * f, z)
         for x in range(x0, x1 + 1):
@@ -104,10 +106,11 @@ def main():
     p.add_argument("--lat", type=float, default=48.81262246272025)
     p.add_argument("--lon", type=float, default=7.838759873343537)
     p.add_argument("--rayon", type=float, default=2000, help="rayon en mètres (défaut 2000)")
+    p.add_argument("--zmax", type=int, default=19, help="zoom max (ex. 16 pour une vue large sans le détail)")
     a = p.parse_args()
     t0 = time.time()
     print(f"Zone {a.lat:.5f}, {a.lon:.5f} (rayon {a.rayon:.0f} m)")
-    c = telecharger(a.lat, a.lon, a.rayon, lambda i, n: print(f"  {i}/{n}  ({time.time() - t0:.0f} s)") if i % 500 == 0 or i == n else None)
+    c = telecharger(a.lat, a.lon, a.rayon, lambda i, n: print(f"  {i}/{n}  ({time.time() - t0:.0f} s)") if i % 500 == 0 or i == n else None, a.zmax)
     for m in c["messages"]:
         print("  " + m)
     print(f"Terminé : {c['faits']} téléchargées, {c['deja']} déjà là, {c['erreurs']} erreurs. Dossier : {c['taille_mo']:.1f} Mo")

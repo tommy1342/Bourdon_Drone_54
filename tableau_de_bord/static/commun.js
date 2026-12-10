@@ -100,7 +100,8 @@ class DessinBalises {
     x.b = b;
     x.ondes.setLatLng(ll); x.pt.setLatLng(ll);
     const cls = b.etat || "ecoute";
-    const taille = Math.round(Math.max(40, pixels(this.carte, ll, b.ondeM || 220) * 2));
+    // ondes décoratives : taille liée à la portée, mais bornée pour rester lisibles à tous les zooms
+    const taille = Math.round(Math.min(340, Math.max(60, pixels(this.carte, ll, b.ondeM || 220) * 2)));
     // on ne recrée les icônes que si elles changent (sinon l'animation des ondes repart de zéro)
     const cleOndes = cls + taille;
     if (x.cleOndes !== cleOndes) {
@@ -147,10 +148,15 @@ const STYLES_LIGNE = {
   repere: { nom: "Repère / chemin", color: "#ffffff", weight: 2, dashArray: "2 6" },
 };
 const STYLES_ZONE = {
-  prendre:    { nom: "Secteur à prendre", color: "#5aa9ff", fillOpacity: .14, dashArray: "6 5" },
-  proteger:   { nom: "Zone à protéger", color: "#3ddc97", fillOpacity: .13 },
-  surveiller: { nom: "Zone à surveiller", color: "#eab308", fillOpacity: .10 },
-  interdite:  { nom: "Zone interdite", color: "#ff5a3c", fillOpacity: .20 },
+  allie:  { nom: "Zone alliée", color: "#5aa9ff", fillOpacity: .16, dashArray: "8 6" },
+  neutre: { nom: "Zone neutre / no man's land", color: "#e8e8e8", fillOpacity: .09, dashArray: "3 6" },
+  ennemi: { nom: "Zone ennemie", color: "#ff5a3c", fillOpacity: .16, dashArray: "8 6" },
+  autre:  { nom: "Autre (à surveiller)", color: "#eab308", fillOpacity: .12, dashArray: "8 6" },
+};
+// anciens types (marques déjà enregistrées) : toujours affichés, plus proposés
+const ZONES_ANCIENNES = {
+  prendre: STYLES_ZONE.allie, proteger: { color: "#3ddc97", fillOpacity: .13 },
+  surveiller: STYLES_ZONE.autre, interdite: { color: "#ff5a3c", fillOpacity: .20 },
 };
 
 function iconeSymbole(code, taille = 30) {
@@ -175,8 +181,9 @@ function fleche(carte, a, b, couleur) {
 
 /* Affiche une liste de marques. onSupprimer(id) facultatif (bouton dans la bulle). */
 class DessinNotes {
-  constructor(carte, { onSupprimer } = {}) {
-    this.carte = carte; this.onSupprimer = onSupprimer; this.couche = L.layerGroup().addTo(carte); this.notes = [];
+  constructor(carte, { onSupprimer, passerClic } = {}) {
+    this.carte = carte; this.onSupprimer = onSupprimer; this.passerClic = passerClic || (() => false);
+    this.couche = L.layerGroup().addTo(carte); this.notes = [];
     carte.on("zoomend", () => this.rendre(this.notes));
   }
   visible(on) { on ? this.couche.addTo(this.carte) : this.carte.removeLayer(this.couche); }
@@ -195,20 +202,27 @@ class DessinNotes {
         if (st.fleche) c.addLayer(fleche(this.carte, L.latLng(n.coords.at(-2)), L.latLng(n.coords.at(-1)), st.color));
         if (n.libelle) c.getLayers()[0].bindTooltip(esc(n.libelle), { permanent: true, direction: "center", className: "lib-trait" });
       } else if (n.type === "zone") {
-        const st = STYLES_ZONE[n.style] || STYLES_ZONE.surveiller;
+        const st = STYLES_ZONE[n.style] || ZONES_ANCIENNES[n.style] || STYLES_ZONE.autre;
         c = L.polygon(n.coords, { ...st, weight: 2, fillColor: st.color });
         if (n.libelle) c.bindTooltip(esc(n.libelle), { permanent: true, direction: "center", className: "lib-trait" });
       }
       if (!c) continue;
       const cible = c instanceof L.LayerGroup ? c.getLayers()[0] : c;
-      cible.bindPopup(() => {
+      // clic sur une marque : si un outil est actif (symbole, placement...), le clic va à la carte
+      // -> on peut poser un symbole ou une balise PAR-DESSUS une zone déjà dessinée
+      cible.on("click", (e) => {
+        L.DomEvent.stop(e);
+        if (this.passerClic()) {
+          this.carte.fire("click", { latlng: e.latlng, layerPoint: e.layerPoint, containerPoint: e.containerPoint, originalEvent: e.originalEvent });
+          return;
+        }
         const div = document.createElement("div");
         div.innerHTML = `<b>${esc(n.libelle || "(sans titre)")}</b><br>${n.texte ? esc(n.texte) + "<br>" : ""}
           <span style="color:#8b939b">${esc(n.auteur || "?")} · ${new Date(n.ts * 1000).toLocaleString("fr-FR")}</span>` +
           (this.onSupprimer ? `<br><button class="btn danger" style="margin-top:6px">Supprimer</button>` : "");
         const bt = div.querySelector("button");
-        if (bt) bt.onclick = () => { if (confirm("Supprimer cette marque ?")) this.onSupprimer(n.id); };
-        return div;
+        if (bt) bt.onclick = () => { this.carte.closePopup(); this.onSupprimer(n.id); };
+        L.popup().setLatLng(e.latlng).setContent(div).openOn(this.carte);
       });
       c.addTo(this.couche);
     }
@@ -236,6 +250,15 @@ class OutilsMarquage {
     carte.on("click", (ev) => this.clic(ev));
   }
   actif() { return !!this.outil; }
+  /* « Retour » pendant un tracé : enlève le dernier point. Renvoie true si c'était le cas. */
+  retirerPoint() {
+    if (!(this.outil === "ligne" || this.outil === "zone" || this.outil === "mesure") || !this.trace.length) return false;
+    this.trace.pop(); this.couche.clearLayers();
+    const st = { color: "#5aa9ff", weight: 2, dashArray: "4 4" };
+    if (this.trace.length > 1) (this.outil === "zone" && this.trace.length > 2 ? L.polygon(this.trace, st) : L.polyline(this.trace, st)).addTo(this.couche);
+    this.trace.forEach((p) => L.circleMarker(p, { radius: 3, color: "#5aa9ff", fillOpacity: 1 }).addTo(this.couche));
+    return true;
+  }
   choisir(o) {
     this.outil = this.outil === o ? null : o;
     if (this.outil && this.horsOutil) this.horsOutil();

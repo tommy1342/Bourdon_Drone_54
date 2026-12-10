@@ -253,3 +253,6 @@ body.cinema #sortir-cinema { display: block; }
 #impression { display: none; }
 .point-balise.deployee .pt { background: var(--ok); }
 #impression table, #impression th, #impression td { border: 1px solid #000; }
+.outils .sep { width: 1px; background: var(--trait); margin: 3px 4px; }
+.btn-x { background: transparent; border: 0; color: #59616a; cursor: pointer; padding: 0 2px; font-size: 13px; line-height: 1; }
+.btn-x:hover { color: var(--rouge); }

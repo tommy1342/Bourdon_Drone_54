@@ -17,11 +17,26 @@ $("c-calque").onclick = () => $("c-calque").classList.toggle("actif", M.basculer
 $("c-centre").onclick = () => recentrer();
 const dessin = new DessinBalises(carte, { onClic: (id) => selectionner(id) });
 const coucheEcarts = L.layerGroup().addTo(carte);
-const notesVue = new DessinNotes(carte, { onSupprimer: (id) => fetch(`/api/notes/${id}`, { method: "DELETE" }) });
+const notesVue = new DessinNotes(carte, {
+  onSupprimer: (id) => fetch(`/api/notes/${id}`, { method: "DELETE" }),
+  passerClic: () => outils.actif() || !!O.placer,     // poser un symbole / une balise par-dessus une zone
+});
 $("c-notes").onclick = () => { const on = !$("c-notes").classList.contains("actif"); $("c-notes").classList.toggle("actif", on); notesVue.visible(on); };
 const operateur = () => $("operateur").value.trim() || "opérateur";
 const outils = new OutilsMarquage(carte, { barre: $("outils"), aide: $("aide-outil"), auteur: operateur,
   onNote: (n) => api("/api/notes", n), horsOutil: () => modePlacer(null) });
+// « Retour » : pendant un tracé enlève le dernier point, sinon annule la dernière action (côté serveur)
+async function retour() {
+  if (outils.retirerPoint()) return;
+  if (O.placer) { modePlacer(null); return; }
+  if (!O.retour) { toast("Rien à annuler"); return; }
+  const nom = O.retour;
+  if (await api("/api/annuler")) toast(`Annulé : ${nom}`);
+}
+$("btn-retour").onclick = retour;
+document.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z" && $("voile").hidden && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { ev.preventDefault(); retour(); }
+});
 const term = new Terminal({ boite: $("term-lignes"), filtres: $("filtres"), pause: $("btn-pause"), filtreTag: $("filtre-balise"),
   onClicBalise: (id) => selectionner(id, true) });
 
@@ -124,12 +139,16 @@ function rendreDetail() {
         <button class="btn" id="d-placer">Déplacer</button>
         <button class="btn" id="d-gps">Saisir GPS reçu</button>
         <button class="btn" id="d-centrer">Centrer</button>
-        <button class="btn danger" id="d-retirer">Retirer</button>
-      </div>`}`;
+        <button class="btn danger" id="d-retirer">Retirer de la carte</button>
+      </div>`}
+    <button class="btn danger" id="d-supprimer" style="width:100%;margin-top:10px">Supprimer de la base (erreur de scan…)</button>`;
   $("d-placer").onclick = () => modePlacer(b.id);
   if ($("d-gps")) $("d-gps").onclick = () => fenetreGPS(b);
   if ($("d-centrer")) $("d-centrer").onclick = () => { const pos = positionRetenue(p); if (pos) carte.flyTo(pos, 18); };
   if ($("d-retirer")) $("d-retirer").onclick = () => { if (confirm(`Retirer ${b.nom} de la carte ?`)) api("/api/retirer", { id: b.id }); };
+  $("d-supprimer").onclick = () => {
+    if (confirm(`Supprimer ${b.nom} (${b.id}) de la base ? Elle disparaît aussi de la carte. (« Retour » permet d'annuler.)`)) { O.sel = null; api("/api/base/supprimer", { id: b.id }); }
+  };
   if ($("d-gps-retenir")) $("d-gps-retenir").onclick = () => api("/api/retenir", { id: b.id, source: "gps" });
   if ($("d-prevue-retenir")) $("d-prevue-retenir").onclick = () => api("/api/retenir", { id: b.id, source: "prevue" });
   document.querySelectorAll("[data-copier]").forEach((bt) => bt.onclick = () => copier(bt.dataset.copier, bt.dataset.b));
@@ -304,7 +323,9 @@ function connecter() {
     const { t, d } = JSON.parse(ev.data);
     if (t === "etat") {
       const premier = !O.recu; O.recu = true;
-      Object.assign(O, { zone: d.zone, zones: d.zones, base: d.base, placements: d.placements, notes: d.notes, passerelle: d.passerelle });
+      Object.assign(O, { zone: d.zone, zones: d.zones, base: d.base, placements: d.placements, notes: d.notes, passerelle: d.passerelle, retour: d.retour });
+      if (O.sel && !balise(O.sel)) O.sel = null;
+      $("btn-retour").title = O.retour ? `Annuler : ${O.retour} (Ctrl+Z)` : "Rien à annuler";
       if (premier || d.journal.length < term.lignes.length) term.tout(d.journal);
       if (!O.zone) { zoneAffichee = null; dessin.toutEffacer(); }
       appliquerZone(); rendre(); afficherDl(d.telechargement);

@@ -165,6 +165,16 @@ async def api_supprimer_note(nid: str):
     return appel(mission.supprimer_note, nid)
 
 
+@app.post("/api/base/supprimer")
+async def api_base_supprimer(c: dict):
+    return appel(mission.supprimer_balise, c.get("id"))
+
+
+@app.post("/api/annuler")
+async def api_annuler():
+    return appel(mission.annuler)
+
+
 @app.post("/api/nouvelle_mission")
 async def api_nouvelle_mission():
     return appel(mission.nouvelle_mission)
