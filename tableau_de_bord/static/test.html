@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOURDONS 54 · Test des composants</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page-test">
+
+<aside id="gauche">
+  <header class="marque">
+    <div class="logo"></div>
+    <div><div class="titre">BOURDONS 54</div><div class="sous">Test des composants</div></div>
+    <a class="retour" href="index.html" style="margin-left:auto">Accueil</a>
+  </header>
+
+  <section class="bloc">
+    <div class="bloc-titre">Cartes USB</div>
+    <div class="slot" id="slot-passerelle">
+      <span class="pastille"></span>
+      <div><b>Balise mère</b><small class="det">absente</small></div>
+    </div>
+    <div class="slot" id="slot-balise">
+      <span class="pastille"></span>
+      <div><b>Balise</b><small class="det">absente</small></div>
+    </div>
+    <div id="autres-cartes"></div>
+    <button class="btn prim large" id="btn-brancher"><span data-icone="usb"></span>Brancher une carte <kbd>B</kbd></button>
+    <p class="petit aide-usb" id="usb-aide">Choisis le port dans la liste, une fois par carte. La page reconnaît ensuite toute seule la balise mère (passerelle) et la balise, et les retrouve si tu les rebranches.</p>
+  </section>
+
+  <section class="bloc">
+    <div class="bloc-titre">Tests</div>
+    <nav class="sante" id="sante">
+      <button data-test="lora" class="actif"><span class="pastille"></span><span class="nom">Liaison LoRa</span><span class="val" id="sv-lora">—</span><kbd>1</kbd></button>
+      <button data-test="micro"><span class="pastille"></span><span class="nom">Micro</span><span class="val" id="sv-micro">—</span><kbd>2</kbd></button>
+      <button data-test="gps"><span class="pastille"></span><span class="nom">GPS</span><span class="val" id="sv-gps">—</span><kbd>3</kbd></button>
+      <button data-test="accel"><span class="pastille"></span><span class="nom">Accéléromètre</span><span class="val" id="sv-accel">—</span><kbd>4</kbd></button>
+      <div class="sante-titre">Intelligence artificielle</div>
+      <button data-test="ia"><span class="pastille"></span><span class="nom">Détection IA</span><span class="val" id="sv-ia">arrêtée</span><kbd>5</kbd></button>
+      <button data-test="golden"><span class="pastille"></span><span class="nom">Golden set</span><span class="val" id="sv-golden">—</span><kbd>6</kbd></button>
+    </nav>
+  </section>
+
+  <section class="bloc" id="bloc-commandes">
+    <div class="bloc-titre">Commandes vers le terrain</div>
+    <div class="grille-btn">
+      <button class="btn" data-cmd='{"cmd":"ARM","value":true}'>ARM</button>
+      <button class="btn" data-cmd='{"cmd":"SAFE"}'>SAFE</button>
+      <button class="btn rouge" data-cmd='{"cmd":"DROP","beacon":"B1"}'>DROP B1</button>
+      <button class="btn" id="btn-raz">Remettre à zéro</button>
+    </div>
+    <p class="petit" style="margin:8px 0 0">La balise mère confirme qu'elle a émis la commande. La balise fille n'écoute pas encore la radio : elle ne confirme pas la réception.</p>
+  </section>
+
+  <div class="pied-gauche">
+    <button class="btn" id="btn-bilan"><span data-icone="copier"></span>Copier le bilan</button>
+    <button class="btn" id="btn-aide" title="Raccourcis clavier (?)"><span data-icone="aide"></span></button>
+  </div>
+</aside>
+
+<main>
+  <div id="zone-test">
+
+    <!-- ===================== LORA ===================== -->
+    <section class="panneau-test" id="test-lora">
+      <div class="test-tete">
+        <h2>Liaison LoRa</h2>
+        <span class="petit">Balise fille sur batterie → balise mère sur le PC · 868 MHz · SF7 · AES-GCM 256</span>
+        <div class="rangee" style="margin-left:auto"><button class="btn" id="btn-portee">Démarrer un test de portée <kbd>P</kbd></button></div>
+      </div>
+      <div class="bandeaux" id="ban-lora"></div>
+      <ol class="verifs" id="ver-lora"></ol>
+
+      <div class="liaison" id="liaison" data-etat="">
+        <div class="liaison-etat"><span class="li-point"></span><div><b id="li-etat">En attente de la balise fille</b><small id="li-detail">Allume la fille : une trame toutes les 5 s.</small></div></div>
+        <div class="liaison-grands">
+          <div><span>Distance</span><b id="li-dist">—</b><small id="li-dist-src"></small></div>
+          <div><span>Signal reçu</span><b id="li-rssi">—</b><small id="li-snr"></small></div>
+          <div><span>Réception</span><b id="li-taux">—</b><small id="li-pertes"></small></div>
+          <div><span>Dernière trame</span><b id="li-age">—</b><small id="li-rythme"></small></div>
+        </div>
+      </div>
+
+      <div class="fille">
+        <div class="fille-infos">
+          <div class="fille-grille">
+            <div><span>Batterie de la fille</span><b id="f-bat">—</b><small id="f-bat2"></small></div>
+            <div><span>GPS de la fille</span><b id="f-gps">—</b><small id="f-gps2"></small></div>
+            <div><span>Niveau sonore</span><b id="f-son">—</b><small id="f-son2"></small></div>
+            <div><span>Inclinaison</span><b id="f-inc">—</b><small id="f-inc2"></small></div>
+            <div><span>Allumée depuis</span><b id="f-up">—</b><small id="f-up2"></small></div>
+            <div><span>Temps d'émission</span><b id="f-toa">—</b><small id="f-toa2"></small></div>
+          </div>
+          <div class="distance-boite">
+            <div class="petit"><b>Distance entre les balises</b> · calculée avec le GPS de la fille, ou saisie à la main</div>
+            <div class="rangee wrap">
+              <button class="btn" id="btn-mere-ici" title="Pose la fille contre la mère, attends que son GPS ait une position, puis clique">La fille est à côté de la mère</button>
+              <button class="btn" id="btn-mere-carte">Placer la mère sur la carte</button>
+            </div>
+            <label class="reglage">Distance mesurée à la main (m), si pas de GPS
+              <span class="rangee"><input type="number" id="dist-main" min="0" step="1" placeholder="ex. 150"><button class="btn" id="btn-dist-effacer" title="Revenir au GPS">Effacer</button></span>
+            </label>
+            <p class="petit pale" id="mere-etat"></p>
+          </div>
+        </div>
+        <div class="test-graphe fille-carte"><div class="petit">Mère (blanc) et fille (bleu) <span class="pale">· cercle : précision du GPS de la fille</span></div><div id="carte-lora"></div></div>
+      </div>
+
+      <div class="lora-graphes">
+        <div class="test-graphe">
+          <div class="petit">Signal reçu trame après trame (dBm). Traits rouges : trames perdues. <span id="portee-etat"></span></div>
+          <canvas id="graphe-rssi" height="150"></canvas>
+        </div>
+        <div class="test-graphe">
+          <div class="petit">Signal selon la distance <span class="pale">· points : trames · ronds blancs : relevés · pointillés : limite de réception</span></div>
+          <canvas id="graphe-dist" height="150"></canvas>
+        </div>
+      </div>
+
+      <div class="releves-tete">
+        <div><b>Relevés de portée</b> <span class="petit pale">· à chaque endroit, attends 3 ou 4 trames puis fais un relevé : il résume les 30 dernières secondes</span></div>
+        <div class="rangee"><button class="btn prim" id="btn-releve">Relevé ici <kbd>M</kbd></button><button class="btn" id="btn-csv">Exporter en CSV</button><button class="btn" id="btn-releves-raz" title="Effacer les relevés">Effacer</button></div>
+      </div>
+      <div class="table-boite" style="margin-bottom:16px">
+        <table class="table-trames">
+          <thead><tr><th>N°</th><th>Heure</th><th>Distance</th><th>Reçues</th><th>Perdues</th><th>Réception</th><th>RSSI moyen</th><th>RSSI le plus bas</th><th>SNR moyen</th><th>Batterie</th><th>Note</th></tr></thead>
+          <tbody id="releves"></tbody>
+        </table>
+        <p class="vide" id="releves-vide">Aucun relevé. Premier relevé conseillé : les deux balises côte à côte.</p>
+      </div>
+
+      <details class="repli details-lora">
+        <summary class="petit">Compteurs détaillés et trames une par une</summary>
+        <div class="chiffres-test" style="margin-top:10px">
+          <div><span>Émises (numéros attendus)</span><b id="n-tx">0</b></div>
+          <div><span>Reçues par la mère</span><b id="n-rx">0</b></div>
+          <div><span>Perdues</span><b id="n-perdues">0</b></div>
+          <div><span>Taux de réception</span><b id="taux">—</b></div>
+          <div><span>Signal reçu moyen (RSSI)</span><b id="rssi-moy">—</b></div>
+          <div><span>Marge sur le bruit (SNR)</span><b id="snr-moy">—</b></div>
+          <div><span>Déchiffrées</span><b id="n-ok">0</b></div>
+          <div><span>Rejeux bloqués</span><b id="n-rejeu">0</b></div>
+        </div>
+        <div class="table-boite" style="margin-top:12px">
+          <table class="table-trames">
+            <thead><tr><th>Heure</th><th>N°</th><th>Type</th><th>Émise</th><th>Reçue</th><th>RSSI</th><th>SNR</th><th>Vérification</th><th>Contenu déchiffré</th></tr></thead>
+            <tbody id="trames"></tbody>
+          </table>
+          <p class="vide" id="trames-vide">Aucune trame pour l'instant. Dès que la mère reçoit la fille, chaque trame s'affiche ici.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- ===================== MICRO ===================== -->
+    <section class="panneau-test" id="test-micro" hidden>
+      <div class="test-tete">
+        <h2>Micro</h2>
+        <span class="petit">ICS-43434 · I2S 16 kHz · BCLK D0, WS D1, DOUT D6</span>
+        <div class="rangee" style="margin-left:auto"><button class="btn" id="btn-figer">Figer l'image <kbd>F</kbd></button></div>
+      </div>
+      <div class="bandeaux" id="ban-micro"></div>
+      <ol class="verifs" id="ver-micro"></ol>
+      <div class="micro-haut">
+        <div class="niveau-boite">
+          <div class="petit">Niveau du micro <span class="pale">· trait blanc : pic des 2 dernières secondes</span></div>
+          <div class="vumetre"><div class="vu-barre" id="vu-barre"></div><div class="vu-pic" id="vu-pic"></div><span id="vu-val">— dBFS</span></div>
+          <div class="vu-echelle"><span>−90</span><span>−60</span><span>−30</span><span>0 dBFS</span></div>
+          <div class="micro-infos">
+            <div><span>Bruit de fond</span><b id="mic-fond">—</b></div>
+            <div><span>Fréquence dominante</span><b id="mic-freq">—</b></div>
+            <div><span>Son reçu</span><b id="mic-debit">—</b></div>
+          </div>
+        </div>
+        <div class="ecoute-boite">
+          <button class="btn ecoute" id="btn-ecoute"><span class="ico-son"></span><span id="txt-ecoute">Écouter dans le casque</span><kbd>E</kbd></button>
+          <label class="reglage"><span>Délai du retour <b id="val-delai">1,0 s</b></span><input type="range" id="delai" min="0.2" max="3" step="0.1" value="1"></label>
+          <label class="reglage"><span>Volume <b id="val-gain">×8</b></span><input type="range" id="gain" min="0" max="6" step="1" value="3"></label>
+          <p class="petit ecoute-etat" id="ecoute-etat"></p>
+          <p class="petit pale">Baisse d'abord le volume du PC. Un limiteur coupe les sons trop forts.</p>
+        </div>
+      </div>
+      <div class="micro-bas">
+        <div class="test-graphe">
+          <div class="petit">Fréquences en direct. La zone bleutée (50 à 4 000 Hz) est celle qu'écoute l'IA.</div>
+          <canvas id="graphe-spectre"></canvas>
+        </div>
+        <div class="test-graphe">
+          <div class="petit">Ce que voit l'IA : 1 s de son, 64 bandes × 63 tranches</div>
+          <canvas id="image-ia" width="630" height="256"></canvas>
+        </div>
+      </div>
+      <div class="test-graphe">
+        <div class="petit">Les 30 dernières secondes, vues par l'IA <span class="pale">· graves en bas, aigus en haut</span></div>
+        <canvas id="cascade" width="1200" height="256"></canvas>
+      </div>
+    </section>
+
+    <!-- ===================== GPS ===================== -->
+    <section class="panneau-test" id="test-gps" hidden>
+      <div class="test-tete">
+        <h2>GPS</h2>
+        <span class="petit">TX du module sur D7 · 9 600 bauds</span>
+        <div class="rangee" style="margin-left:auto"><button class="btn" id="btn-centrer">Centrer la carte</button></div>
+      </div>
+      <div class="bandeaux" id="ban-gps"></div>
+      <ol class="verifs" id="ver-gps"></ol>
+      <div class="chiffres-test">
+        <div><span>Position</span><b id="gps-fix">—</b></div>
+        <div><span>Satellites utilisés / en vue</span><b id="gps-sats">—</b></div>
+        <div><span>Précision (HDOP)</span><b id="gps-hdop">—</b></div>
+        <div><span>Temps pour trouver la position</span><b id="gps-ttff">—</b></div>
+        <div><span>Latitude</span><b id="gps-lat">—</b></div>
+        <div><span>Longitude</span><b id="gps-lon">—</b></div>
+        <div><span>Altitude</span><b id="gps-alt">—</b></div>
+        <div><span>Heure UTC</span><b id="gps-heure">—</b></div>
+      </div>
+      <div class="gps-bas">
+        <div class="test-graphe">
+          <div class="petit">Satellites en vue : force du signal (dB-Hz). Barre pleine : utilisé pour la position. Vert au-dessus de 30.</div>
+          <canvas id="graphe-sats" height="240"></canvas>
+        </div>
+        <div class="test-graphe"><div class="petit">Position de la balise <span class="pale">· cercle : précision estimée</span></div><div id="carte-gps"></div></div>
+      </div>
+      <details class="test-graphe repli"><summary class="petit">Phrases brutes du GPS <span class="pale" id="gps-oct"></span></summary><pre id="nmea-brut"></pre></details>
+    </section>
+
+    <!-- ===================== ACCÉLÉROMÈTRE ===================== -->
+    <section class="panneau-test" id="test-accel" hidden>
+      <div class="test-tete">
+        <h2>Accéléromètre</h2>
+        <span class="petit">MMA8452Q · I2C SDA D4, SCL D5 · ±2 g</span>
+        <div class="rangee" style="margin-left:auto"><button class="btn" id="btn-ref">Position actuelle = référence <kbd>R</kbd></button></div>
+      </div>
+      <div class="bandeaux" id="ban-accel"></div>
+      <ol class="verifs" id="ver-accel"></ol>
+      <div class="accel-haut">
+        <div class="chiffres-test">
+          <div><span>X</span><b id="acc-x">—</b></div>
+          <div><span>Y</span><b id="acc-y">—</b></div>
+          <div><span>Z</span><b id="acc-z">—</b></div>
+          <div><span>Total (1 g au repos)</span><b id="acc-n">—</b></div>
+          <div><span>Inclinaison par rapport à la référence</span><b id="acc-incl">—</b></div>
+          <div><span>Mesures par seconde</span><b id="acc-hz">—</b></div>
+          <div><span>Chocs détectés</span><b id="acc-chocs">0</b></div>
+          <div><span>État</span><b id="acc-etat">—</b></div>
+        </div>
+        <div class="test-graphe bulle-boite">
+          <div class="petit">Niveau à bulle</div>
+          <canvas id="bulle" width="200" height="200"></canvas>
+        </div>
+      </div>
+      <div class="test-graphe">
+        <div class="petit">Les 3 axes sur 10 secondes (g). Un écart brutal de plus de 0,55 g compte comme un choc, comme dans la balise.</div>
+        <canvas id="graphe-acc" height="220"></canvas>
+      </div>
+    </section>
+
+    <!-- ===================== DÉTECTION IA ===================== -->
+    <section class="panneau-test" id="test-ia" hidden>
+      <div class="test-tete">
+        <h2>Détection IA</h2>
+        <span class="petit">Le réseau de la balise (DS-CNN, 22 000 paramètres) calculé ici, sur ce PC · une image toutes les 0,5 s · alerte si 3 des 5 dernières dépassent le seuil</span>
+        <div class="rangee" style="margin-left:auto"><button class="btn bascule-ia" id="btn-ia"><span class="voyant"></span><span class="txt">Activer l'IA</span><kbd>I</kbd></button></div>
+      </div>
+      <div class="bandeaux" id="ban-ia"></div>
+      <ol class="verifs" id="ver-ia"></ol>
+      <div class="ia-haut">
+        <div class="verdict" id="verdict">
+          <div class="verdict-etat" id="verdict-etat">IA arrêtée</div>
+          <div class="verdict-proba"><b id="verdict-p">—</b><span>probabilité « drone » maintenant</span></div>
+          <div class="vote" id="vote" title="Les 5 dernières images : pleine = au-dessus du seuil"><i></i><i></i><i></i><i></i><i></i><span id="vote-txt">0 / 5</span></div>
+        </div>
+        <div class="seuil-boite">
+          <div class="seuil-ligne"><span>Seuil d'alerte</span><b id="seuil-val">—</b></div>
+          <input type="range" id="seuil" min="0.5" max="0.995" step="0.005" value="0.97">
+          <div class="seuil-echelle"><span>sensible : détecte plus loin, plus de fausses alertes</span><span>strict</span></div>
+          <div class="prereglages" id="prereglages"></div>
+        </div>
+      </div>
+      <div class="test-graphe">
+        <div class="petit">Probabilité « drone » sur la dernière minute. Trait pointillé : le seuil. Bandes rouges : alerte (vote 3 sur 5).</div>
+        <canvas id="graphe-ia"></canvas>
+      </div>
+      <div class="chiffres-test">
+        <div><span>Images analysées</span><b id="ia-n">0</b></div>
+        <div><span>Au-dessus du seuil</span><b id="ia-pct">—</b></div>
+        <div><span>Alertes déclenchées</span><b id="ia-alertes">0</b></div>
+        <div><span>Calcul par image</span><b id="ia-ms">—</b></div>
+      </div>
+    </section>
+
+    <!-- ===================== GOLDEN SET ===================== -->
+    <section class="panneau-test" id="test-golden" hidden>
+      <div class="test-tete">
+        <h2>Golden set</h2>
+        <span class="petit">Enregistrer de vrais drones avec le micro de la balise · les sons restent sur ce PC (<code>ia_v2/sorties/golden</code>, jamais sur GitHub)</span>
+      </div>
+      <div class="bandeaux" id="ban-golden"></div>
+      <ol class="verifs" id="ver-golden"></ol>
+
+      <div class="golden">
+        <div class="golden-gauche">
+          <!-- assistant -->
+          <div id="assistant">
+            <div class="etape" id="etape-env">
+              <div class="etape-tete"><span class="num">1</span><b>Écoute de l'environnement, sans drone</b><span class="etape-statut" id="env-statut"></span></div>
+              <p class="consigne">Moteurs coupés, personne ne parle près de la balise. Laisse les bruits naturels (vent, route, oiseaux) : c'est justement ce que l'IA doit apprendre à ignorer. À refaire si le vent change ou toutes les 20 min.</p>
+              <div class="rangee choix-ligne"><span class="petit">Durée</span><div class="puces" id="duree-env"></div>
+                <button class="btn prim" id="btn-env">Lancer l'écoute sans drone</button></div>
+            </div>
+            <div class="etape" id="etape-drone">
+              <div class="etape-tete"><span class="num">2</span><b>Quel drone vole autour du micro ?</b></div>
+              <div class="puces" id="drones"></div>
+              <form class="ajout-drone" id="form-drone" autocomplete="off">
+                <input id="nom-drone" placeholder="Nom du drone (ex. DJI Mini 3)" maxlength="40">
+                <select id="type-drone">
+                  <option value="quadri_petit">Quadri moins de 250 g</option>
+                  <option value="quadri">Quadri plus de 250 g</option>
+                  <option value="fpv">FPV / course</option>
+                  <option value="aile">Aile volante</option>
+                  <option value="autre">Autre</option>
+                </select>
+                <button class="btn" type="submit">Ajouter</button>
+              </form>
+            </div>
+            <div class="etape" id="etape-vol">
+              <div class="etape-tete"><span class="num">3</span><b>Où vole-t-il et que fait-il ?</b></div>
+              <div class="choix-ligne"><span class="petit">Distance au micro</span><div class="puces" id="distances"></div></div>
+              <div class="choix-ligne"><span class="petit">Ce qu'il fait</span><div class="puces" id="actions"></div></div>
+              <div class="choix-ligne"><span class="petit">Durée</span><div class="puces" id="duree-vol"></div></div>
+            </div>
+            <div class="etape lancer">
+              <div class="etape-tete"><span class="num">4</span><b>Enregistrer</b></div>
+              <p class="consigne" id="resume-vol">Choisis un drone (étape 2).</p>
+              <button class="btn prim large" id="btn-vol" disabled>Enregistrer avec le drone</button>
+            </div>
+          </div>
+
+          <!-- enregistrement en cours -->
+          <div class="enreg" id="enreg" hidden>
+            <div class="enreg-tete"><span class="rec"></span><b id="enreg-titre">Enregistrement</b><span class="petit" id="enreg-sous"></span></div>
+            <div class="enreg-temps"><b id="enreg-temps">0:00</b><span id="enreg-reste"></span></div>
+            <div class="enreg-barre"><div id="enreg-progres"></div></div>
+            <div class="enreg-live">
+              <div><span>Niveau</span><b id="enreg-niv">—</b></div>
+              <div><span>IA maintenant</span><b id="enreg-p">—</b></div>
+              <div><span>Images au-dessus du seuil</span><b id="enreg-pct">—</b></div>
+              <div><span>Alerte</span><b id="enreg-alerte">—</b></div>
+            </div>
+            <div class="enreg-alertes" id="enreg-alertes"></div>
+            <div class="rangee"><button class="btn prim" id="btn-stop">Arrêter et voir le résultat <kbd>Espace</kbd></button><button class="btn" id="btn-annuler">Annuler <kbd>Échap</kbd></button></div>
+          </div>
+
+          <!-- résultat -->
+          <div class="resultat" id="resultat" hidden>
+            <div class="enreg-tete"><b id="res-titre">Résultat</b></div>
+            <div class="res-chiffres" id="res-chiffres"></div>
+            <canvas id="res-graphe"></canvas>
+            <div class="res-avis" id="res-avis"></div>
+            <div class="rangee"><button class="btn prim" id="btn-garder">Garder <kbd>Entrée</kbd></button><button class="btn" id="btn-jeter">Jeter</button></div>
+          </div>
+        </div>
+
+        <div class="golden-droite">
+          <div class="test-graphe plan">
+            <div class="petit">Plan de vol : secondes enregistrées par drone et distance <span class="pale">· objectif 60 s par case · clique une case pour la choisir</span></div>
+            <div id="plan"></div>
+          </div>
+          <div class="test-graphe conseil" id="conseil"></div>
+        </div>
+      </div>
+
+      <div class="table-boite">
+        <table class="table-trames table-golden">
+          <thead><tr><th>Heure</th><th>Son</th><th>Distance</th><th>Action</th><th>Durée</th><th>Niveau</th><th>IA au seuil</th><th>Alerte</th><th></th></tr></thead>
+          <tbody id="golden-liste"></tbody>
+        </table>
+        <p class="vide" id="golden-vide">Aucun enregistrement pour l'instant. Commence par l'écoute sans drone (étape 1).</p>
+      </div>
+    </section>
+  </div>
+
+  <section id="terminal">
+    <div class="term-barre">
+      <div class="filtres" id="filtres">
+        <span class="term-nom">Journal</span>
+        <button data-niv="TOUT" class="actif">Tout</button><button data-niv="INFO">Info</button>
+        <button data-niv="WARN">Warn</button><button data-niv="ALERTE">Alerte</button>
+        <span id="filtre-balise" hidden></span>
+      </div>
+      <div class="rangee"><button id="btn-pause" class="btn">Pause</button><button id="btn-replier" class="btn"><span data-icone="terminal"></span></button></div>
+    </div>
+    <div id="term-lignes"></div>
+  </section>
+</main>
+
+<div id="voile" hidden><div class="fenetre" id="fenetre"></div></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="commun.js"></script>
+<script src="mel.js"></script>
+<script src="ia.js"></script>
+<script src="test.js"></script>
+<script src="test_ia.js"></script>
+<script src="test_lora.js"></script>
+</body>
+</html>

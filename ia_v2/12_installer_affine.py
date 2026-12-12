@@ -20,10 +20,13 @@ import numpy as np
 
 ICI = Path(__file__).parent
 E10 = ICI / "sorties" / "10_affinage"
+E13 = ICI / "sorties" / "13_entrainement"
 E8 = ICI / "sorties" / "08_export"
 GOLDEN = ICI / "sorties" / "golden"
-VERSION = "golden-2026-12-12"
-SEUIL = 0.90
+# modèle en service : v2 = étape 13 (annotations de Tom + drones faibles fabriqués), seuil à 6 % de fausses images
+MODELE = E13 / "courant.keras"
+VERSION = "golden-2026-12-12-v2"
+SEUIL = 0.94
 
 
 def module(nom):
@@ -33,11 +36,11 @@ def module(nom):
 
 def installer():
     ex = module("09_export_web.py")
-    ex.MODELE = E10 / "courant.keras"
-    ex.SORTIE = E10 / "modele_web.json"
+    ex.MODELE = MODELE
+    ex.SORTIE = MODELE.parent / "modele_web.json"
     ex.main()
     j = json.loads(ex.SORTIE.read_text(encoding="utf-8"))
-    j.update({"seuil": SEUIL, "version": VERSION, "source": "10_affinage/courant.keras (affiné sur le golden set du 12/12)"})
+    j.update({"seuil": SEUIL, "version": VERSION, "source": f"{MODELE.parent.name}/{MODELE.name} (golden set du 12/12, {VERSION})"})
     ex.SORTIE.write_text(json.dumps(j), encoding="utf-8")
     sauve = E8 / "modele_web_avant_golden.json"
     if not sauve.exists():
@@ -50,7 +53,7 @@ def installer():
 def fiches():
     import tensorflow as tf
     import mel
-    m = tf.keras.models.load_model(E10 / "courant.keras", compile=False)
+    m = tf.keras.models.load_model(MODELE, compile=False)
     conf = json.loads((ICI / "sorties" / "04_features" / "config.json").read_text())
     import wave
     n = 0
